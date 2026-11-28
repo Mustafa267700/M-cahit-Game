@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>3D Survival: İstilacılara Karşı Mücadele (Çoklu Harita & Arabalı)</title>
+    <title>3D Survival · Ana Menü / Çok Oyunculu</title>
     <!-- Three.js CDN -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
@@ -12,6 +12,8 @@
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+    <!-- PeerJS (WebRTC) : oda kodu ile çevrim içi çok oyunculu -->
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -1286,6 +1288,89 @@
             body.mobile-touch-mode .secondary-buttons-col .btn-lbl { font-size: 7px; }
             body.mobile-touch-mode .fire-btn { width: 68px; height: 68px; }
         }
+
+        /* ================= ANA MENÜ & ÇOK OYUNCULU ================= */
+        .mm-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 6px; }
+        @media (max-width: 560px) { .mm-modes { grid-template-columns: 1fr; } }
+        .mm-mode {
+            background: rgba(255,255,255,0.04); border: 2px solid rgba(255,255,255,0.12); border-radius: 16px;
+            padding: 22px 14px; cursor: pointer; color: #fff; display: flex; flex-direction: column; align-items: center; gap: 8px;
+            transition: all .2s cubic-bezier(.25,.8,.25,1); font-family: inherit;
+        }
+        .mm-mode:hover { background: rgba(0,255,204,0.09); border-color: #00ffcc; transform: translateY(-3px); box-shadow: 0 0 22px rgba(0,255,204,.3); }
+        .mm-mode .mm-ico { font-size: 44px; }
+        .mm-mode b { font-size: 16px; letter-spacing: 1.5px; color: #00ffcc; }
+        .mm-mode small { font-size: 11.5px; color: #9cb3c9; line-height: 1.45; }
+        .mm-mode.mm-multi:hover { border-color: #ff3366; box-shadow: 0 0 22px rgba(255,51,102,.35); background: rgba(255,51,102,.08); }
+        .mm-mode.mm-multi b { color: #ff6b8f; }
+        .mm-back {
+            background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.2); color: #b8cadb; font-size: 12px; font-weight: 700;
+            padding: 9px 18px; border-radius: 10px; cursor: pointer; margin: 10px 4px 0; font-family: inherit;
+        }
+        .mm-back:hover { background: rgba(255,255,255,0.14); color: #fff; }
+        .mp-input {
+            width: 100%; background: rgba(0,0,0,.45); border: 1.5px solid rgba(0,255,204,.35); color: #fff; font-size: 15px; font-weight: 700;
+            padding: 11px 14px; border-radius: 10px; text-align: center; outline: none; font-family: inherit; user-select: text; -webkit-user-select: text;
+        }
+        .mp-input:focus { border-color: #00ffcc; box-shadow: 0 0 12px rgba(0,255,204,.35); }
+        .mp-code-input { letter-spacing: 8px; font-size: 22px; text-transform: uppercase; font-family: 'Courier New', monospace; margin-bottom: 10px; }
+        .mp-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0 6px; }
+        @media (max-width: 560px) { .mp-split { grid-template-columns: 1fr; } }
+        .mp-box { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); border-radius: 14px; padding: 14px 12px; display: flex; flex-direction: column; justify-content: space-between; }
+        .mp-hint { font-size: 11.5px; color: #8fa5ba; margin: 0 0 12px; line-height: 1.4; }
+        .mp-btn { padding: 12px 20px; font-size: 14px; width: 100%; }
+        .mp-status { min-height: 18px; font-size: 12.5px; color: #ffcc00; margin: 8px 0 0; font-weight: 700; }
+        .mp-status.err { color: #ff5566; }
+        .mp-code-label { font-size: 11px; font-weight: 800; letter-spacing: 2px; color: #ffcc00; margin-top: 4px; }
+        .mp-code-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+        .mp-code-big { font-family: 'Courier New', monospace; font-size: 42px; font-weight: 900; letter-spacing: 10px; color: #00ffcc; text-shadow: 0 0 18px rgba(0,255,204,.6); padding-left: 10px; }
+        .mp-players { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+        .mp-prow { display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.4); border: 1px solid rgba(255,255,255,.1); border-radius: 10px; padding: 8px 12px; font-size: 14px; font-weight: 700; text-align: left; }
+        .mp-prow.me { border-color: #00ffcc; }
+        .mp-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: 0 0 8px currentColor; }
+        .mp-tag { margin-left: auto; font-size: 10px; font-weight: 900; letter-spacing: 1px; background: #ffaa00; color: #000; border-radius: 6px; padding: 2px 7px; }
+        .mpm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+        @media (max-width: 560px) { .mpm-grid { grid-template-columns: repeat(2, 1fr); } }
+        .mpm-card { background: rgba(255,255,255,.04); border: 2px solid rgba(255,255,255,.1); border-radius: 12px; padding: 8px 6px; cursor: pointer; text-align: center; transition: all .2s; }
+        .mpm-card:hover { border-color: rgba(0,255,204,.5); }
+        .mpm-card.active { background: linear-gradient(145deg, rgba(0,255,204,.15), rgba(0,170,255,.12)); border-color: #00ffcc; box-shadow: 0 0 14px rgba(0,255,204,.4); }
+        .mpm-card.locked { cursor: default; opacity: .55; }
+        .mpm-card.locked.active { opacity: 1; }
+        .mpm-card .i { font-size: 22px; } .mpm-card .n { font-size: 12px; font-weight: 800; }
+        .mp-rules { font-size: 11.5px; color: #9cb3c9; line-height: 1.6; background: rgba(0,0,0,.35); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; text-align: left; }
+        .mp-rules b { color: #ffcc00; }
+        #mp-start:disabled { opacity: .4; cursor: not-allowed; filter: grayscale(.6); }
+
+        #mp-board { position: absolute; top: 108px; right: 12px; min-width: 150px; max-width: 220px; z-index: 25; pointer-events: none; display: none;
+            background: rgba(8,13,22,.72); border: 1px solid rgba(0,255,204,.3); border-radius: 12px; padding: 8px 10px; backdrop-filter: blur(6px); }
+        body.mp-mode #mp-board.on { display: block; }
+        .mpb-head { font-size: 11px; font-weight: 900; letter-spacing: 1.2px; color: #ffcc00; margin-bottom: 5px; text-align: center; }
+        .mpb-row { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; padding: 2px 0; }
+        .mpb-row.me { color: #00ffcc; }
+        .mpb-row .mp-dot { width: 9px; height: 9px; }
+        .mpb-row span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .mpb-row b { font-family: 'Courier New', monospace; font-size: 14px; }
+
+        #mp-center { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); z-index: 30; text-align: center; pointer-events: none; opacity: 0; transition: opacity .25s; width: 92%; }
+        #mp-center.on { opacity: 1; }
+        .mpc-title { font-size: clamp(22px, 4.2vw, 40px); font-weight: 900; letter-spacing: 3px; text-shadow: 0 0 22px rgba(0,255,204,.7), 0 3px 8px #000; }
+        .mpc-sub { font-size: clamp(54px, 11vw, 120px); font-weight: 900; line-height: 1.05; text-shadow: 0 0 30px rgba(255,255,255,.5), 0 4px 10px #000; }
+        .mpc-sub.small { font-size: clamp(16px, 2.6vw, 24px); font-weight: 700; letter-spacing: 1px; }
+        #mp-pause, #mp-result { z-index: 60; }
+        .mpr-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: rgba(0,0,0,.4); border-radius: 10px; margin-bottom: 6px; font-weight: 800; font-size: 14px; text-align: left; }
+        .mpr-row .pos { width: 26px; color: #ffcc00; font-family: 'Courier New', monospace; }
+        .mpr-row .nm { flex: 1; }
+        .mpr-row .kl { font-family: 'Courier New', monospace; font-size: 18px; color: #00ffcc; }
+        .mpr-row.win { border: 1px solid #ffcc00; box-shadow: 0 0 14px rgba(255,204,0,.35); }
+        #mp-lock-hint { position: absolute; bottom: 22%; left: 50%; transform: translateX(-50%); z-index: 28; background: rgba(0,0,0,.7); border: 1px solid #00ffcc; color: #00ffcc; font-weight: 800; font-size: 14px; letter-spacing: 1px; padding: 10px 20px; border-radius: 999px; cursor: pointer; display: none; }
+        #mp-toast { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); z-index: 80; background: rgba(220,20,60,.95); color: #fff; font-weight: 800; font-size: 13px; padding: 10px 20px; border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .3s; text-align: center; max-width: 90%; }
+        #mp-toast.on { opacity: 1; }
+
+        body.mp-mode .stats-panel, body.mp-mode .radar-container, body.mp-mode #btn-touch-weapon,
+        body.mp-mode #hud-grenade-card, body.mp-mode #hud-ally-card, body.mp-mode #hud-ally2-card,
+        body.mp-mode #btn-touch-grenade, body.mp-mode #btn-touch-ally, body.mp-mode #btn-touch-ally2,
+        body.mp-mode #btn-touch-horse, body.mp-mode #btn-touch-cam, body.mp-mode #btn-touch-car,
+        body.mp-mode #car-hud, body.mp-mode #ally-hud, body.mp-mode #car-enter-prompt { display: none !important; }
     </style>
 </head>
 <body>
@@ -1518,7 +1603,7 @@
     </div>
 
     <!-- Start Overlay -->
-    <div id="start-screen" class="overlay-screen">
+    <div id="start-screen" class="overlay-screen hidden">
         <div class="overlay-card">
             <h1 class="overlay-title">3D SURVIVAL</h1>
             <p class="overlay-subtitle">Haritanı seç, hayatta kal veya arabayla istilacıları ez!</p>
@@ -1642,6 +1727,100 @@
                 </button>
             </div>
             <button id="btn-resume" class="btn-action">DEVAM ET</button>
+        </div>
+    </div>
+
+    <!-- ================= ANA MENÜ ================= -->
+    <div id="main-menu" class="overlay-screen">
+        <div class="overlay-card">
+            <h1 class="overlay-title">3D SURVIVAL</h1>
+            <p class="overlay-subtitle">Bir oyun modu seç</p>
+            <div class="mm-modes">
+                <button id="mm-default" class="mm-mode">
+                    <span class="mm-ico">🎯</span>
+                    <b>VARSAYILAN MOD</b>
+                    <small>Tek başına istilacılara karşı hayatta kal, arabayla ez, tüm silahlar açık</small>
+                </button>
+                <button id="mm-multi" class="mm-mode mm-multi">
+                    <span class="mm-ico">🌐</span>
+                    <b>ÇOK OYUNCULU</b>
+                    <small>Oda kodu ile online oyna · düşman yok · ilk öldüren round'u alır · 20 round</small>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= ÇOK OYUNCULU: GİRİŞ + LOBİ ================= -->
+    <div id="mp-screen" class="overlay-screen hidden">
+        <div class="overlay-card">
+            <h1 class="overlay-title">🌐 ÇOK OYUNCULU</h1>
+            <p class="overlay-subtitle" id="mp-sub">Oda kur veya arkadaşının oda koduyla katıl.</p>
+
+            <div id="mp-entry">
+                <input id="mp-name" class="mp-input" maxlength="14" placeholder="Oyuncu adın" autocomplete="off">
+                <div class="mp-split">
+                    <div class="mp-box">
+                        <div>
+                            <div class="map-section-title">🏠 Oda Kur</div>
+                            <p class="mp-hint">Rastgele bir oda kodu üretilir. Kodu arkadaşlarınla paylaş.</p>
+                        </div>
+                        <button id="mp-create" class="btn-action mp-btn">ODA KUR</button>
+                    </div>
+                    <div class="mp-box">
+                        <div>
+                            <div class="map-section-title">🔑 Odaya Katıl</div>
+                            <input id="mp-code" class="mp-input mp-code-input" maxlength="5" placeholder="KOD" autocomplete="off" spellcheck="false">
+                        </div>
+                        <button id="mp-join" class="btn-action mp-btn" style="background: linear-gradient(135deg,#ff3366,#ff8800); box-shadow: 0 8px 25px rgba(255,51,102,.4);">KATIL</button>
+                    </div>
+                </div>
+                <div id="mp-status" class="mp-status"></div>
+                <button id="mp-back" class="mm-back">⬅ Ana Menü</button>
+            </div>
+
+            <div id="mp-lobby" class="hidden">
+                <div class="mp-code-label">ODA KODU</div>
+                <div class="mp-code-row">
+                    <span id="mp-code-big" class="mp-code-big">-----</span>
+                    <button id="mp-copy" class="mm-back" style="margin-top:0">📋 Kopyala</button>
+                </div>
+                <div class="map-section-title">👥 Oyuncular <span id="mp-count"></span></div>
+                <div id="mp-players" class="mp-players"></div>
+                <div class="map-section-title">🗺️ Harita <span id="mp-map-note" style="color:#8fa5ba;font-weight:600"></span></div>
+                <div id="mp-maps" class="mpm-grid"></div>
+                <div class="mp-rules">
+                    <b>Kurallar:</b> Haritada düşman yok · her round herkes haritanın rastgele yerlerinde doğar · <b>ilk öldüren round'u kazanır</b> ·
+                    20 round sonunda <b>en çok öldüren</b> maçı kazanır · yalnızca normal taramalı tüfek.
+                </div>
+                <div id="mp-lobby-status" class="mp-status"></div>
+                <button id="mp-start" class="btn-action">OYUNU BAŞLAT</button><br>
+                <button id="mp-leave" class="mm-back">⬅ Odadan Ayrıl</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= ÇOK OYUNCULU: OYUN İÇİ ================= -->
+    <div id="mp-board"></div>
+    <div id="mp-center"><div class="mpc-title" id="mpc-title"></div><div class="mpc-sub" id="mpc-sub"></div></div>
+    <div id="mp-lock-hint">🖱️ FAREYİ YAKALAMAK İÇİN TIKLA</div>
+    <div id="mp-toast"></div>
+
+    <div id="mp-pause" class="overlay-screen hidden">
+        <div class="overlay-card">
+            <h1 class="overlay-title">DURAKLATILDI</h1>
+            <p class="overlay-subtitle">Çok oyunculu maç diğer oyuncular için devam ediyor.</p>
+            <button id="mp-resume" class="btn-action">DEVAM ET</button><br>
+            <button id="mp-pause-leave" class="mm-back">⬅ Odadan Ayrıl (Ana Menü)</button>
+        </div>
+    </div>
+
+    <div id="mp-result" class="overlay-screen hidden">
+        <div class="overlay-card">
+            <h1 class="overlay-title" id="mpr-title">MAÇ BİTTİ</h1>
+            <p class="overlay-subtitle" id="mpr-sub"></p>
+            <div id="mpr-list" style="margin: 12px 0 16px"></div>
+            <button id="mpr-lobby" class="btn-action">LOBİYE DÖN</button><br>
+            <button id="mpr-menu" class="mm-back">⬅ Ana Menü</button>
         </div>
     </div>
 
@@ -11293,6 +11472,724 @@
         gfxRender = function () { perfShadowToggle ^= 1; if (perfShadowToggle) renderer.shadowMap.needsUpdate = true; _gfxRenderOrig(); };
 
         animate();
+    </script>
+
+    <script>
+/* ==========================================================================
+   ANA MENÜ + ÇEVRİM İÇİ ÇOK OYUNCULU MOD
+   - Oda kodu ile bağlantı: PeerJS (WebRTC, sunucu kurmaya gerek yok)
+   - Host (odayı kuran) maçı yönetir: round, can, skor
+   - Düşman yok · her round rastgele doğuş · ilk öldüren round'u alır · 20 round
+   - Yalnızca normal taramalı tüfek
+   ========================================================================== */
+(function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const show = (el) => el && el.classList.remove('hidden');
+    const hide = (el) => el && el.classList.add('hidden');
+
+    const MP_PREFIX = 'sv3d-';
+    const ROUNDS = 20, MAX_PLAYERS = 8;
+    const COUNTDOWN_MS = 3000, INTERMISSION_MS = 4000, ROUND_LIMIT_MS = 60000;
+    const RIFLE_BODY = 34, RIFLE_HEAD = 100;           // 100 can: gövde 3 mermi, kafa tek mermi
+    const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const PEER_OPTS = {
+        debug: 0,
+        config: { iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:global.stun.twilio.com:3478' }
+        ] }
+    };
+    const MAPS = [
+        { key: 'default', icon: '🌌', name: 'Siber Arena' },
+        { key: 'winter', icon: '❄️', name: 'Kış Diyarı' },
+        { key: 'summer', icon: '☀️', name: 'Sıcak Yaz' },
+        { key: 'forest', icon: '🌲', name: 'Derin Orman' },
+        { key: 'autumn', icon: '🍂', name: 'Sonbahar' },
+        { key: 'city', icon: '🏙️', name: 'Büyük Şehir' }
+    ];
+    const COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0x8e24aa, 0xfb8c00, 0x00acc1, 0xec407a];
+    const colorCss = (i) => '#' + COLORS[i % COLORS.length].toString(16).padStart(6, '0');
+
+    const mp = {
+        active: false,      // odaya bağlı mı (lobi veya maç)
+        inMatch: false,     // maç dünyası kurulu mu
+        host: false,
+        peer: null, hostConn: null,
+        conns: new Map(),   // host: id -> DataConnection
+        myId: -1, name: '', code: '',
+        players: new Map(), // id -> {id,name,color,kills,hp,alive}
+        map: 'default', seed: 0,
+        round: 0, phase: 'idle', // idle | lobby | loading | countdown | live | ended | over
+        paused: false, nextId: 1,
+        readySet: new Set(), started: false,
+        timers: [], cdTimer: null, liveAt: 0,
+        avatars: new Map(), lastSend: 0
+    };
+
+    /* ------------------------------ yardımcılar ------------------------------ */
+    function toast(msg, ms) {
+        const t = $('mp-toast'); t.textContent = msg; t.classList.add('on');
+        clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('on'), ms || 3500);
+    }
+    function setStatus(id, msg, err) { const e = $(id); e.textContent = msg || ''; e.classList.toggle('err', !!err); }
+    function genCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
+    function cleanName(n) { return (n || '').replace(/[<>&"'`]/g, '').trim().slice(0, 14); }
+    function getName() {
+        const n = cleanName($('mp-name').value);
+        if (!n) { setStatus('mp-status', 'Önce bir oyuncu adı yaz.', true); $('mp-name').focus(); return null; }
+        try { localStorage.setItem('sv3d_name', n); } catch (e) {}
+        return n;
+    }
+    function clearTimers() { mp.timers.forEach(clearTimeout); mp.timers = []; if (mp.cdTimer) { clearInterval(mp.cdTimer); mp.cdTimer = null; } }
+    function later(fn, ms) { const t = setTimeout(fn, ms); mp.timers.push(t); return t; }
+    function sfxSafe(name) { try { sfx[name](); } catch (e) {} }
+    function mapName(k) { const m = MAPS.find(x => x.key === k); return m ? m.name : k; }
+
+    /* ------------------------------ menü gezintisi ------------------------------ */
+    function showMainMenu() {
+        hide($('start-screen')); hide($('pause-screen')); hide($('game-over-screen'));
+        hide($('mp-screen')); hide($('mp-pause')); hide($('mp-result'));
+        show($('main-menu'));
+    }
+    function goMainFromDefault() { // varsayılan moddaki ekranlardan ana menüye
+        try { if (typeof isAiming !== 'undefined' && isAiming) setScopeState(false); } catch (e) {}
+        try { laserStop(); if (sfx.engine) sfx.stopEngine(); if (sfx.stopHorn) sfx.stopHorn(); } catch (e) {}
+        try { if (sfx.ctx && sfx.ctx.state === 'suspended') sfx.ctx.resume(); } catch (e) {}
+        isShooting = false;
+        if (document.exitPointerLock) document.exitPointerLock();
+        gameState = 'start';
+        showMainMenu();
+    }
+    $('mm-default').addEventListener('click', () => { try { sfx.init(); } catch (e) {} hide($('main-menu')); show($('start-screen')); });
+    $('mm-multi').addEventListener('click', () => {
+        try { sfx.init(); } catch (e) {}
+        hide($('main-menu')); show($('mp-screen')); show($('mp-entry')); hide($('mp-lobby'));
+        try { const n = localStorage.getItem('sv3d_name'); if (n && !$('mp-name').value) $('mp-name').value = n; } catch (e) {}
+        setStatus('mp-status', '');
+    });
+    $('mp-back').addEventListener('click', showMainMenu);
+
+    // Varsayılan mod ekranlarına "Ana Menü" düğmeleri
+    (function addBackButtons() {
+        const mk = (host, before) => {
+            const b = document.createElement('button'); b.className = 'mm-back'; b.textContent = '⬅ Ana Menü';
+            b.addEventListener('click', goMainFromDefault);
+            if (before) host.insertBefore(b, before); else host.appendChild(b);
+        };
+        const s = $('start-screen').querySelector('.overlay-card'); mk(s, null);
+        const g = $('game-over-screen').querySelector('.overlay-card'); mk(g, null);
+        const p = $('pause-screen').querySelector('.overlay-card'); mk(p, null);
+    })();
+
+    /* ------------------------------ oyuncu listesi / lobi ------------------------------ */
+    function freeColor() {
+        const used = new Set(Array.from(mp.players.values()).map(p => p.color));
+        for (let i = 0; i < COLORS.length; i++) if (!used.has(i)) return i;
+        return 0;
+    }
+    function addPlayer(id, name) {
+        const p = { id, name, color: freeColor(), kills: 0, hp: 100, alive: true };
+        mp.players.set(id, p); return p;
+    }
+    function listPlayers() { return Array.from(mp.players.values()).map(p => ({ id: p.id, name: p.name, color: p.color, kills: p.kills })); }
+    function setPlayersFromList(list) {
+        const next = new Map();
+        for (const q of list) {
+            const old = mp.players.get(q.id);
+            next.set(q.id, { id: q.id, name: q.name, color: q.color, kills: q.kills || 0, hp: old ? old.hp : 100, alive: old ? old.alive : true });
+        }
+        mp.players = next;
+    }
+
+    function renderLobby() {
+        $('mp-code-big').textContent = mp.code || '-----';
+        $('mp-count').textContent = `(${mp.players.size}/${MAX_PLAYERS})`;
+        const box = $('mp-players'); box.innerHTML = '';
+        for (const p of mp.players.values()) {
+            const row = document.createElement('div'); row.className = 'mp-prow' + (p.id === mp.myId ? ' me' : '');
+            const dot = document.createElement('span'); dot.className = 'mp-dot'; dot.style.background = colorCss(p.color); dot.style.color = colorCss(p.color);
+            const nm = document.createElement('span'); nm.textContent = p.name + (p.id === mp.myId ? ' (sen)' : '');
+            row.appendChild(dot); row.appendChild(nm);
+            if (p.id === 0) { const tg = document.createElement('span'); tg.className = 'mp-tag'; tg.textContent = 'HOST'; row.appendChild(tg); }
+            box.appendChild(row);
+        }
+        const grid = $('mp-maps'); grid.innerHTML = '';
+        for (const m of MAPS) {
+            const c = document.createElement('div');
+            c.className = 'mpm-card' + (m.key === mp.map ? ' active' : '') + (mp.host ? '' : ' locked');
+            c.innerHTML = `<div class="i">${m.icon}</div><div class="n">${m.name}</div>`;
+            if (mp.host) c.addEventListener('click', () => { mp.map = m.key; broadcastLobby(); });
+            grid.appendChild(c);
+        }
+        $('mp-map-note').textContent = mp.host ? '(sen seçersin)' : '(host seçer)';
+        const st = $('mp-start');
+        if (mp.host) {
+            show(st); st.disabled = mp.players.size < 2;
+            setStatus('mp-lobby-status', mp.players.size < 2 ? 'Oyun için en az 2 oyuncu gerekli. Kodu paylaş!' : 'Hazır! Oyunu başlatabilirsin.');
+        } else {
+            hide(st); setStatus('mp-lobby-status', 'Host oyunu başlatmasını bekleniyor...');
+        }
+    }
+    function showLobby() {
+        mp.phase = 'lobby'; mp.inMatch = false;
+        hide($('main-menu')); hide($('mp-result')); hide($('mp-pause')); show($('mp-screen'));
+        hide($('mp-entry')); show($('mp-lobby'));
+        $('mp-sub').textContent = mp.host ? 'Odan hazır! Kodu arkadaşlarınla paylaş.' : 'Odaya katıldın.';
+        renderLobby();
+    }
+    $('mp-copy').addEventListener('click', () => {
+        const done = () => toast('Oda kodu kopyalandı: ' + mp.code, 1800);
+        try { navigator.clipboard.writeText(mp.code).then(done, () => {}); } catch (e) {}
+    });
+    $('mp-code').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+    $('mp-leave').addEventListener('click', () => leaveRoom());
+    $('mp-pause-leave').addEventListener('click', () => leaveRoom());
+    $('mpr-menu').addEventListener('click', () => leaveRoom());
+    $('mpr-lobby').addEventListener('click', () => backToLobby());
+
+    /* ------------------------------ ağ: gönderme ------------------------------ */
+    function sendTo(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
+    function bc(msg, exceptId) { // host -> herkes
+        for (const [id, c] of mp.conns) if (id !== exceptId) sendTo(c, msg);
+    }
+    function sendHost(msg) { if (mp.host) hostOnMsg(0, msg); else sendTo(mp.hostConn, msg); }
+    function broadcastLobby() { bc({ t: 'lobby', players: listPlayers(), map: mp.map }); renderLobby(); }
+
+    /* ------------------------------ oda kur ------------------------------ */
+    function peerAvailable() {
+        if (typeof Peer === 'undefined') { setStatus('mp-status', 'Çok oyunculu için internet gerekli (PeerJS yüklenemedi).', true); return false; }
+        return true;
+    }
+    function destroyPeer() { try { if (mp.peer) mp.peer.destroy(); } catch (e) {} mp.peer = null; }
+
+    $('mp-create').addEventListener('click', () => {
+        const name = getName(); if (!name || !peerAvailable()) return;
+        mp.name = name; setStatus('mp-status', 'Oda kuruluyor...');
+        tryCreate(0);
+    });
+    function tryCreate(attempt) {
+        const code = genCode();
+        const peer = new Peer(MP_PREFIX + code, PEER_OPTS);
+        mp.peer = peer;
+        peer.on('open', () => {
+            mp.active = true; mp.host = true; mp.code = code; mp.myId = 0; mp.nextId = 1;
+            mp.players.clear(); mp.conns.clear(); addPlayer(0, mp.name); mp.map = 'default';
+            showLobby();
+        });
+        peer.on('connection', hostOnConnection);
+        peer.on('disconnected', () => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) {} });
+        peer.on('error', (err) => {
+            if (err.type === 'unavailable-id' && attempt < 6) { try { peer.destroy(); } catch (e) {} tryCreate(attempt + 1); return; }
+            if (!mp.active) { setStatus('mp-status', 'Oda kurulamadı: ' + (err.type || err.message), true); destroyPeer(); }
+        });
+    }
+    function hostOnConnection(conn) {
+        conn.on('open', () => { /* hello bekleniyor */ });
+        conn.on('data', (d) => {
+            if (!d || typeof d !== 'object') return;
+            if (d.t === 'hello') {
+                if (conn._pid !== undefined) return;
+                if (mp.phase !== 'lobby') { sendTo(conn, { t: 'full', reason: 'Maç şu anda sürüyor.' }); setTimeout(() => { try { conn.close(); } catch (e) {} }, 300); return; }
+                if (mp.players.size >= MAX_PLAYERS) { sendTo(conn, { t: 'full', reason: 'Oda dolu.' }); setTimeout(() => { try { conn.close(); } catch (e) {} }, 300); return; }
+                const id = mp.nextId++;
+                conn._pid = id; mp.conns.set(id, conn);
+                addPlayer(id, cleanName(d.name) || ('Oyuncu' + id));
+                sendTo(conn, { t: 'welcome', id, map: mp.map, players: listPlayers(), code: mp.code });
+                broadcastLobby();
+                return;
+            }
+            if (conn._pid !== undefined) hostOnMsg(conn._pid, d);
+        });
+        const drop = () => hostDropConn(conn);
+        conn.on('close', drop); conn.on('error', drop);
+    }
+    function hostDropConn(conn) {
+        const id = conn._pid; if (id === undefined || !mp.conns.has(id)) return;
+        mp.conns.delete(id); mp.players.delete(id); removeAvatar(id);
+        broadcastLobby(); renderBoard();
+        if (mp.inMatch && mp.phase !== 'over' && mp.players.size < 2) hostEndMatch('Diğer oyuncular ayrıldı.');
+    }
+
+    /* ------------------------------ odaya katıl ------------------------------ */
+    $('mp-join').addEventListener('click', () => {
+        const name = getName(); if (!name || !peerAvailable()) return;
+        const code = $('mp-code').value.trim().toUpperCase();
+        if (code.length !== 5) { setStatus('mp-status', '5 karakterlik oda kodunu gir.', true); return; }
+        mp.name = name; mp._joinFailed = false; setStatus('mp-status', 'Bağlanılıyor...');
+        const peer = new Peer(PEER_OPTS); mp.peer = peer;
+        let opened = false;
+        const fail = (msg) => { if (opened) return; setStatus('mp-status', msg, true); destroyPeer(); };
+        const to = setTimeout(() => fail('Bağlantı kurulamadı. Kodu kontrol et (ağın bağlantıyı engelliyor olabilir).'), 14000);
+        peer.on('open', () => {
+            const conn = peer.connect(MP_PREFIX + code, { reliable: true, serialization: 'json' });
+            mp.hostConn = conn;
+            conn.on('open', () => { clearTimeout(to); conn.send({ t: 'hello', name }); });
+            conn.on('data', clientOnMsg);
+            conn.on('close', () => { if (opened) hostLost('Host bağlantısı koptu.'); else if (!mp._joinFailed) fail('Bağlantı kapandı.'); });
+            conn.on('error', () => { if (opened) hostLost('Bağlantı hatası.'); else fail('Bağlantı hatası.'); });
+            mp._markOpened = () => { opened = true; };
+        });
+        peer.on('error', (err) => {
+            clearTimeout(to);
+            if (err.type === 'peer-unavailable') fail('Oda bulunamadı: ' + code);
+            else if (!opened) fail('Bağlantı hatası: ' + (err.type || err.message));
+        });
+    });
+    function hostLost(msg) { if (!mp.active) return; toast(msg, 4000); leaveRoom(true); }
+
+    /* ------------------------------ istemci mesajları ------------------------------ */
+    function clientOnMsg(m) {
+        if (!m || typeof m !== 'object') return;
+        switch (m.t) {
+            case 'welcome':
+                mp.active = true; mp.host = false; mp.myId = m.id; mp.code = m.code; mp.map = m.map;
+                setPlayersFromList(m.players); if (mp._markOpened) mp._markOpened();
+                showLobby(); break;
+            case 'full': mp._joinFailed = true; setStatus('mp-status', m.reason || 'Odaya girilemedi.', true); destroyPeer(); break;
+            case 'lobby':
+                mp.map = m.map; setPlayersFromList(m.players);
+                for (const id of Array.from(mp.avatars.keys())) if (!mp.players.has(id)) removeAvatar(id);
+                if (mp.phase === 'lobby') renderLobby(); else renderBoard();
+                break;
+            case 'start': beginMatch(m.map, m.seed); break;
+            case 'roundStart': onRoundStart(m); break;
+            case 'go': onGo(); break;
+            case 'hp': applyHp(m.id, m.hp); break;
+            case 'roundEnd': onRoundEnd(m); break;
+            case 'matchEnd': onMatchEnd(m); break;
+            case 's': remoteState(m); break;
+            case 'shot': remoteShot(m); break;
+            case 'closed': hostLost('Oda kapatıldı.'); break;
+        }
+    }
+
+    /* ------------------------------ host mesajları ------------------------------ */
+    function hostOnMsg(from, m) {
+        switch (m.t) {
+            case 'ready':
+                mp.readySet.add(from);
+                if (mp.phase === 'loading' && !mp.started && mp.readySet.size >= mp.players.size) { mp.started = true; later(hostNextRound, 600); }
+                break;
+            case 's': { const out = { t: 's', id: from, x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: m.pitch }; remoteState(out); bc(out, from); break; }
+            case 'shot': { const out = { t: 'shot', id: from, to: m.to }; remoteShot(out); bc(out, from); break; }
+            case 'hit': hostApplyHit(from, m.to, Math.min(+m.dmg || 0, RIFLE_HEAD), !!m.head); break;
+        }
+    }
+
+    /* ------------------------------ maç akışı (host) ------------------------------ */
+    $('mp-start').addEventListener('click', () => {
+        if (!mp.host || mp.players.size < 2 || mp.phase !== 'lobby') return;
+        const seed = Math.floor(Math.random() * 2147483647);
+        for (const p of mp.players.values()) p.kills = 0;
+        bc({ t: 'start', map: mp.map, seed });
+        beginMatch(mp.map, seed);
+    });
+    function hostNextRound() {
+        clearTimers();
+        if (!mp.host || !mp.inMatch) return;
+        if (mp.players.size < 2) { hostEndMatch('Diğer oyuncular ayrıldı.'); return; }
+        if (mp.round >= ROUNDS) { hostEndMatch(); return; }
+        const n = mp.round + 1;
+        const spawns = pickSpawns(Array.from(mp.players.keys()));
+        const msg = { t: 'roundStart', n, spawns };
+        bc(msg); onRoundStart(msg);
+        later(() => { bc({ t: 'go' }); onGo(); later(() => hostRoundEnd(-1, -1, false), ROUND_LIMIT_MS); }, COUNTDOWN_MS);
+    }
+    function hostApplyHit(from, to, dmg, head) {
+        if (mp.phase !== 'live') return;
+        const a = mp.players.get(from), b = mp.players.get(to);
+        if (!a || !b || from === to || !a.alive || !b.alive || dmg <= 0) return;
+        b.hp = Math.max(0, b.hp - dmg);
+        bc({ t: 'hp', id: to, hp: b.hp }); applyHp(to, b.hp);
+        if (b.hp <= 0) { b.alive = false; hostRoundEnd(from, to, head); }
+    }
+    function killsObj() { const o = {}; for (const p of mp.players.values()) o[p.id] = p.kills; return o; }
+    function hostRoundEnd(winner, victim, head) {
+        if (mp.phase !== 'live') return; // ilk öldüren: sonrakiler yok sayılır
+        mp.phase = 'ended'; clearTimers();
+        if (winner >= 0 && mp.players.get(winner)) mp.players.get(winner).kills++;
+        const msg = { t: 'roundEnd', winner, victim, head, kills: killsObj(), n: mp.round };
+        bc(msg); onRoundEnd(msg);
+        later(hostNextRound, INTERMISSION_MS);
+    }
+    function hostEndMatch(note) {
+        clearTimers(); mp.phase = 'over';
+        const msg = { t: 'matchEnd', kills: killsObj(), note: note || '' };
+        bc(msg); onMatchEnd(msg);
+    }
+
+    /* ------------------------------ rastgele doğuş noktaları ------------------------------ */
+    function validSpot(x, z) {
+        for (const o of obstacles) if (Math.abs(x - o.x) < o.hw + 2.2 && Math.abs(z - o.z) < o.hd + 2.2) return false;
+        return true;
+    }
+    function pickSpawns(ids) {
+        const lim = currentHalfArena - 8, picked = [], out = {};
+        let minD = Math.min(48, currentHalfArena * 0.7);
+        for (const id of ids) {
+            let best = null;
+            for (let tries = 1; tries <= 500; tries++) {
+                const x = (Math.random() * 2 - 1) * lim, z = (Math.random() * 2 - 1) * lim;
+                if (!validSpot(x, z)) continue;
+                if (picked.every(q => Math.hypot(q.x - x, q.z - z) >= minD)) { best = { x, z }; break; }
+                if (tries % 100 === 0) minD *= 0.7;
+            }
+            if (!best) best = { x: (Math.random() * 2 - 1) * lim * 0.5, z: (Math.random() * 2 - 1) * lim * 0.5 };
+            picked.push(best);
+            out[id] = { x: +best.x.toFixed(2), z: +best.z.toFixed(2), yaw: +(Math.atan2(best.x, best.z) + (Math.random() - 0.5) * 1.4).toFixed(3) };
+        }
+        return out;
+    }
+
+    /* ------------------------------ maç başlat (herkes) ------------------------------ */
+    function seededRandomRun(seed, fn) {
+        const orig = Math.random; let s = seed >>> 0;
+        Math.random = function () { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        try { fn(); } finally { Math.random = orig; }
+    }
+    function cleanWorld() {
+        try { for (const e of enemies) if (e.mesh) scene.remove(e.mesh); enemies.length = 0; } catch (e) {}
+        try { for (const a of ascenders) scene.remove(a.mesh); ascenders.length = 0; } catch (e) {}
+        try { resetMounted(); } catch (e) {}
+        try { for (const h of healthPickups) scene.remove(h.group); healthPickups.length = 0; } catch (e) {}
+        try { for (const p of particles) scene.remove(p.mesh); particles.length = 0; } catch (e) {}
+        try {
+            for (const c of corpses) {
+                if (c.dispose) c.dispose();
+                if (c.mesh) scene.remove(c.mesh); if (c.bloodPool) scene.remove(c.bloodPool);
+                if (c.upperGroup) scene.remove(c.upperGroup); if (c.lowerGroup) scene.remove(c.lowerGroup); if (c.armGroup) scene.remove(c.armGroup);
+            }
+            corpses.length = 0;
+        } catch (e) {}
+        try { for (const g of activeGrenades) if (g.mesh) scene.remove(g.mesh); activeGrenades.length = 0; } catch (e) {}
+        try { if (axeAlly) { scene.remove(axeAlly.mesh); axeAlly.cleanup(); } axeAlly = null; } catch (e) {}
+        try { if (allyChampion && allyChampion.mesh) { scene.remove(allyChampion.mesh); if (allyChampion.cleanup) allyChampion.cleanup(); } allyChampion = null; } catch (e) {}
+        try { laserStop(); teslaQueue.length = 0; laserBloodJets.length = 0; } catch (e) {}
+    }
+    function beginMatch(map, seed) {
+        clearTimers();
+        mp.inMatch = true; mp.round = 0; mp.phase = 'loading'; mp.paused = false; mp.started = false; mp.map = map; mp.seed = seed;
+        for (const p of mp.players.values()) { p.kills = 0; p.hp = 100; p.alive = true; }
+        hide($('main-menu')); hide($('mp-screen')); hide($('start-screen')); hide($('pause-screen'));
+        hide($('game-over-screen')); hide($('mp-result')); hide($('mp-pause'));
+        document.body.classList.add('mp-mode');
+        gameState = 'intermission'; isShooting = false;
+        centerMsg('MAÇ HAZIRLANIYOR', 'Harita yükleniyor...', true);
+        setTimeout(() => { // arayüz çizilsin, sonra ağır harita kurulumu
+            selectedMap = map;
+            cleanWorld();
+            seededRandomRun(seed, () => buildMap(map));
+            try { if (carObject) { sfx.stopEngine(); scene.remove(carObject.group); carObject = null; } } catch (e) {}
+            isDriving = false; try { document.getElementById('car-hud').classList.add('hidden'); } catch (e) {}
+            setWeapon('rifle', true);
+            playerHealth = 100; maxHealth = 100; updateHUD();
+            rebuildAvatars();
+            renderBoard();
+            if (mp.host) { mp.readySet = new Set([0]); later(() => { if (!mp.started) { mp.started = true; hostNextRound(); } }, 12000); if (mp.readySet.size >= mp.players.size) { mp.started = true; later(hostNextRound, 600); } }
+            else sendHost({ t: 'ready' });
+        }, 80);
+    }
+
+    /* ------------------------------ round olayları (herkes) ------------------------------ */
+    function applyGameState() {
+        if (!mp.inMatch) return;
+        if (mp.phase === 'over') gameState = 'start';
+        else if (mp.paused) gameState = 'paused';
+        else if (mp.phase === 'live') gameState = 'playing';
+        else gameState = 'intermission';
+    }
+    function centerMsg(title, sub, small) {
+        const c = $('mp-center');
+        if (title === null) { c.classList.remove('on'); return; }
+        $('mpc-title').textContent = title; const s = $('mpc-sub'); s.textContent = sub || ''; s.classList.toggle('small', !!small);
+        c.classList.add('on');
+    }
+    function onRoundStart(m) {
+        mp.round = m.n; mp.phase = 'countdown';
+        for (const p of mp.players.values()) { p.hp = 100; p.alive = true; }
+        playerHealth = 100; maxHealth = 100; updateHUD();
+        const sp = m.spawns[mp.myId];
+        if (sp) {
+            camera.position.set(sp.x, 1.7, sp.z);
+            yaw = sp.yaw; pitch = 0; playerVelY = 0; isGrounded = true;
+            camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = 0;
+        }
+        for (const [id, a] of mp.avatars) {
+            const s = m.spawns[id]; if (!s) continue;
+            a.dead = false; a.root.visible = true; a.root.position.set(s.x, 0, s.z); a.tx = s.x; a.ty = 0; a.tz = s.z; a.tyaw = s.yaw; a.root.rotation.y = s.yaw;
+            setDead(a, false);
+        }
+        isShooting = false; try { if (isAiming) setScopeState(false); } catch (e) {}
+        applyGameState();
+        renderBoard();
+        let c = Math.round(COUNTDOWN_MS / 1000);
+        centerMsg(`ROUND ${m.n} / ${ROUNDS}`, String(c));
+        if (mp.cdTimer) clearInterval(mp.cdTimer);
+        mp.cdTimer = setInterval(() => { c--; if (c > 0) centerMsg(`ROUND ${m.n} / ${ROUNDS}`, String(c)); else { clearInterval(mp.cdTimer); mp.cdTimer = null; } }, 1000);
+    }
+    function onGo() {
+        if (mp.cdTimer) { clearInterval(mp.cdTimer); mp.cdTimer = null; }
+        mp.phase = 'live'; mp.liveAt = performance.now();
+        applyGameState(); centerMsg(null);
+        showAnnouncement('🔫 BAŞLA! İlk öldüren round\'u kazanır');
+    }
+    function applyHp(id, hp) {
+        const p = mp.players.get(id); if (p) { p.hp = hp; if (hp <= 0) p.alive = false; }
+        if (id === mp.myId) {
+            if (hp < playerHealth) hurtFx();
+            playerHealth = hp; updateHUD();
+        }
+    }
+    function hurtFx() {
+        sfxSafe('playPlayerHurt');
+        const v = $('damage-overlay'); v.style.boxShadow = 'inset 0 0 120px rgba(255,0,0,.85)';
+        setTimeout(() => { v.style.boxShadow = 'inset 0 0 0px rgba(255,0,0,0)'; }, 200);
+        if (navigator.vibrate) navigator.vibrate(60);
+    }
+    function onRoundEnd(m) {
+        mp.phase = 'ended'; clearTimers2();
+        for (const id in m.kills) { const p = mp.players.get(+id); if (p) p.kills = m.kills[id]; }
+        isShooting = false; try { if (isAiming) setScopeState(false); } catch (e) {}
+        applyGameState();
+        const v = mp.avatars.get(m.victim); if (v) { v.dead = true; setDead(v, true); }
+        const w = mp.players.get(m.winner);
+        if (!w) centerMsg('⏱️ SÜRE DOLDU', 'Bu round kimseye yazılmadı', true);
+        else if (m.winner === mp.myId) { centerMsg('🏆 ROUND SENİN!', `${m.head ? 'Kafadan vurdun! ' : ''}Toplam: ${w.kills}`, true); sfxSafe('playHeal'); }
+        else if (m.victim === mp.myId) { centerMsg('💀 ÖLDÜRÜLDÜN', `${w.name} round'u aldı`, true); sfxSafe('playGameOver'); }
+        else centerMsg(`🏆 ${w.name} ÖLDÜRDÜ`, `Toplam: ${w.kills}`, true);
+        renderBoard();
+    }
+    function clearTimers2() { if (mp.cdTimer) { clearInterval(mp.cdTimer); mp.cdTimer = null; } }
+    function onMatchEnd(m) {
+        clearTimers(); mp.phase = 'over'; mp.paused = false;
+        for (const id in m.kills) { const p = mp.players.get(+id); if (p) p.kills = m.kills[id]; }
+        applyGameState(); centerMsg(null); isShooting = false;
+        try { if (isAiming) setScopeState(false); } catch (e) {}
+        if (document.exitPointerLock) document.exitPointerLock();
+        hide($('mp-pause'));
+        const arr = Array.from(mp.players.values()).sort((a, b) => b.kills - a.kills);
+        const top = arr.length ? arr[0].kills : 0;
+        const winners = arr.filter(p => p.kills === top);
+        const iWon = winners.some(p => p.id === mp.myId);
+        $('mpr-title').textContent = winners.length > 1 ? '🤝 BERABERE' : (iWon ? '🏆 KAZANDIN!' : `🏆 ${winners[0] ? winners[0].name : '-'} KAZANDI`);
+        $('mpr-sub').textContent = (m.note ? m.note + ' · ' : '') + (winners.length > 1 ? 'Kazananlar: ' + winners.map(p => p.name).join(', ') : `${top} öldürme ile ${mp.round} roundun sonunda`);
+        const list = $('mpr-list'); list.innerHTML = '';
+        arr.forEach((p, i) => {
+            const r = document.createElement('div'); r.className = 'mpr-row' + (p.kills === top ? ' win' : '');
+            const pos = document.createElement('span'); pos.className = 'pos'; pos.textContent = (i + 1) + '.';
+            const dot = document.createElement('span'); dot.className = 'mp-dot'; dot.style.background = colorCss(p.color); dot.style.color = colorCss(p.color);
+            const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name + (p.id === mp.myId ? ' (sen)' : '');
+            const kl = document.createElement('span'); kl.className = 'kl'; kl.textContent = p.kills;
+            r.appendChild(pos); r.appendChild(dot); r.appendChild(nm); r.appendChild(kl); list.appendChild(r);
+        });
+        show($('mp-result'));
+        $('mp-board').classList.remove('on');
+    }
+    function backToLobby() {
+        clearTimers(); hide($('mp-result')); centerMsg(null);
+        document.body.classList.remove('mp-mode'); $('mp-board').classList.remove('on');
+        clearAvatars(); mp.inMatch = false; mp.phase = 'lobby'; mp.paused = false; gameState = 'start';
+        for (const p of mp.players.values()) { p.kills = 0; p.hp = 100; p.alive = true; }
+        if (mp.host) broadcastLobby();
+        showLobby();
+    }
+    function leaveRoom(silentToMenu) {
+        const wasHost = mp.host;
+        try { if (wasHost) bc({ t: 'closed' }); else sendTo(mp.hostConn, { t: 'bye' }); } catch (e) {}
+        clearTimers(); clearAvatars();
+        const peer = mp.peer, conns = Array.from(mp.conns.values()), hc = mp.hostConn;
+        setTimeout(() => { try { conns.forEach(c => c.close()); } catch (e) {} try { if (hc) hc.close(); } catch (e) {} try { if (peer) peer.destroy(); } catch (e) {} }, 250);
+        mp.peer = null; mp.hostConn = null; mp.conns = new Map(); mp.players = new Map();
+        mp.active = false; mp.inMatch = false; mp.host = false; mp.phase = 'idle'; mp.paused = false; mp.myId = -1; mp.code = '';
+        document.body.classList.remove('mp-mode'); $('mp-board').classList.remove('on'); centerMsg(null);
+        $('mp-lock-hint').style.display = 'none';
+        try { if (isAiming) setScopeState(false); } catch (e) {}
+        isShooting = false; if (document.exitPointerLock) document.exitPointerLock();
+        gameState = 'start';
+        setStatus('mp-status', '');
+        showMainMenu();
+    }
+
+    /* ------------------------------ skor tablosu ------------------------------ */
+    function renderBoard() {
+        const b = $('mp-board'); if (!mp.inMatch) { b.classList.remove('on'); return; }
+        b.innerHTML = '';
+        const h = document.createElement('div'); h.className = 'mpb-head'; h.id = 'mpb-head';
+        h.textContent = `ROUND ${Math.max(1, mp.round)} / ${ROUNDS}`; b.appendChild(h);
+        const arr = Array.from(mp.players.values()).sort((x, y) => y.kills - x.kills);
+        for (const p of arr) {
+            const r = document.createElement('div'); r.className = 'mpb-row' + (p.id === mp.myId ? ' me' : '');
+            const d = document.createElement('span'); d.className = 'mp-dot'; d.style.background = colorCss(p.color); d.style.color = colorCss(p.color); d.style.flex = 'none';
+            const n = document.createElement('span'); n.textContent = p.name;
+            const k = document.createElement('b'); k.textContent = p.kills;
+            r.appendChild(d); r.appendChild(n); r.appendChild(k); b.appendChild(r);
+        }
+        b.classList.add('on');
+    }
+
+    /* ------------------------------ uzak oyuncu modelleri ------------------------------ */
+    function makeNameTag(name, color) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+        const g = c.getContext('2d'); g.font = 'bold 34px "Segoe UI", Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.lineWidth = 7; g.strokeStyle = 'rgba(0,0,0,.9)'; g.strokeText(name, 128, 34); g.fillStyle = color; g.fillText(name, 128, 34);
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+        spr.scale.set(2.4, 0.6, 1); spr.position.y = 2.4; return spr;
+    }
+    function createAvatar(p) {
+        const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+        const hit = [];
+        const bodyMat = new THREE.MeshStandardMaterial({ color: COLORS[p.color % COLORS.length], roughness: 0.6 });
+        const dark = new THREE.MeshStandardMaterial({ color: 0x15181e, roughness: 0.4, metalness: 0.8 });
+        const mk = (parent, geo, mat, x, y, z, part) => {
+            const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true;
+            m.userData = { mpId: p.id, part }; parent.add(m); if (part) hit.push(m); return m;
+        };
+        mk(body, new THREE.BoxGeometry(0.64, 0.72, 0.34), bodyMat, 0, 1.18, 0, 'body');
+        mk(body, new THREE.BoxGeometry(0.4, 0.4, 0.4), headMaterials, 0, 1.74, 0, 'head');
+        mk(body, new THREE.BoxGeometry(0.17, 0.62, 0.2), skinMat, -0.42, 1.15, 0, 'body');
+        mk(body, new THREE.BoxGeometry(0.17, 0.5, 0.2), skinMat, 0.4, 1.28, -0.2, 'body').rotation.x = -1.15;
+        mk(body, new THREE.BoxGeometry(0.07, 0.1, 0.62), dark, 0.36, 1.36, -0.55, null);
+        const legL = new THREE.Group(), legR = new THREE.Group();
+        legL.position.set(-0.16, 0.82, 0); legR.position.set(0.16, 0.82, 0);
+        mk(legL, new THREE.BoxGeometry(0.26, 0.82, 0.28), pantsMat, 0, -0.41, 0, 'body');
+        mk(legR, new THREE.BoxGeometry(0.26, 0.82, 0.28), pantsMat, 0, -0.41, 0, 'body');
+        body.add(legL); body.add(legR);
+        root.add(makeNameTag(p.name, colorCss(p.color)));
+        root.visible = false; scene.add(root);
+        return { id: p.id, root, body, legL, legR, hit, tx: 0, ty: 0, tz: 0, tyaw: 0, phase: 0, dead: false, moving: false };
+    }
+    function setDead(a, dead) { a.body.rotation.x = dead ? -Math.PI / 2 : 0; a.body.position.y = dead ? 0.22 : 0; if (dead) { a.legL.rotation.x = 0; a.legR.rotation.x = 0; } }
+    function rebuildAvatars() {
+        clearAvatars();
+        for (const p of mp.players.values()) if (p.id !== mp.myId) mp.avatars.set(p.id, createAvatar(p));
+    }
+    function removeAvatar(id) { const a = mp.avatars.get(id); if (a) { scene.remove(a.root); mp.avatars.delete(id); } }
+    function clearAvatars() { for (const id of Array.from(mp.avatars.keys())) removeAvatar(id); }
+    function remoteState(m) {
+        const a = mp.avatars.get(m.id); if (!a || a.dead) return;
+        a.tx = m.x; a.tz = m.z; a.ty = Math.max(0, m.y - 1.7); a.tyaw = m.yaw;
+    }
+    function remoteShot(m) {
+        const a = mp.avatars.get(m.id); if (!a || !m.to) return;
+        const yawA = a.root.rotation.y;
+        const from = new THREE.Vector3(a.root.position.x - Math.sin(yawA) * 0.7, a.root.position.y + 1.4, a.root.position.z - Math.cos(yawA) * 0.7);
+        try { createBulletTracer(from, new THREE.Vector3(m.to[0], m.to[1], m.to[2])); } catch (e) {}
+        if (from.distanceTo(camera.position) < 60) sfxSafe('playShoot');
+    }
+    function updateAvatars(dt) {
+        const k = 1 - Math.exp(-14 * dt);
+        for (const a of mp.avatars.values()) {
+            const p = a.root.position;
+            const dx = a.tx - p.x, dz = a.tz - p.z;
+            a.moving = Math.hypot(dx, dz) > 0.04;
+            p.x += dx * k; p.z += dz * k; p.y += (a.ty - p.y) * k;
+            let dy = a.tyaw - a.root.rotation.y; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+            a.root.rotation.y += dy * k;
+            if (a.moving && !a.dead) { a.phase += dt * 11; a.legL.rotation.x = Math.sin(a.phase) * 0.7; a.legR.rotation.x = -Math.sin(a.phase) * 0.7; }
+            else if (!a.dead) { a.legL.rotation.x *= 0.8; a.legR.rotation.x *= 0.8; }
+        }
+    }
+
+    /* ------------------------------ ateş etme / isabet ------------------------------ */
+    const _rc = new THREE.Raycaster();
+    function rayWallDistance(ray, maxDist) { // engel (bina/ağaç) mermiyi keser
+        const ox = ray.origin.x, oz = ray.origin.z, dx = ray.direction.x, dz = ray.direction.z;
+        let best = Infinity;
+        for (const o of obstacles) {
+            const hw = Math.max(0.2, o.hw - 0.7), hd = Math.max(0.2, o.hd - 0.7);
+            let t0 = 0, t1 = maxDist, ok = true;
+            for (const [oo, dd, c, h] of [[ox, dx, o.x, hw], [oz, dz, o.z, hd]]) {
+                if (Math.abs(dd) < 1e-6) { if (Math.abs(oo - c) > h) { ok = false; break; } }
+                else {
+                    let a = (c - h - oo) / dd, b = (c + h - oo) / dd; if (a > b) { const tmp = a; a = b; b = tmp; }
+                    if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) { ok = false; break; }
+                }
+            }
+            if (ok && t0 < best) best = t0;
+        }
+        return best;
+    }
+    function localFire() {
+        scene.updateMatrixWorld();
+        _rc.setFromCamera(new THREE.Vector2(0, 0), camera);
+        const boxes = [];
+        for (const a of mp.avatars.values()) if (!a.dead) for (const m of a.hit) boxes.push(m);
+        const end = new THREE.Vector3(); _rc.ray.at(90, end);
+        const hits = _rc.intersectObjects(boxes, false);
+        let wall = rayWallDistance(_rc.ray, 90);
+        if (hits.length) {
+            const h = hits[0];
+            if (h.distance < wall) {
+                const head = h.object.userData.part === 'head';
+                const dmg = head ? RIFLE_HEAD : RIFLE_BODY;
+                sendHost({ t: 'hit', to: h.object.userData.mpId, dmg, head });
+                try { showHitmarker(head); createFloatingText(h.point, head ? `KAFA ${dmg}` : String(dmg), head); createSparks(h.point, 0xff3344, 8); } catch (e) {}
+                end.copy(h.point);
+            } else _rc.ray.at(wall, end);
+        } else if (wall < 90) _rc.ray.at(wall, end);
+        sendHost({ t: 'shot', to: [+end.x.toFixed(2), +end.y.toFixed(2), +end.z.toFixed(2)] });
+    }
+
+    /* ------------------------------ mevcut oyun fonksiyonlarına bağlantılar ------------------------------ */
+    const inMP = () => mp.active && mp.inMatch;
+
+    const _origShoot = shootWeapon;
+    shootWeapon = function () {
+        if (!inMP()) return _origShoot();
+        const can = shootCooldown <= 0 && gameState === 'playing' && !isDriving && mp.phase === 'live';
+        _origShoot();
+        if (can) localFire();
+    };
+    const _origSetWeapon = setWeapon;
+    setWeapon = function (w, silent) { return _origSetWeapon(inMP() ? 'rifle' : w, silent); };
+    const wrapDisable = (name) => { const o = window[name]; if (typeof o !== 'function') return; window[name] = function () { if (inMP()) return; return o.apply(this, arguments); }; };
+    ['cycleWeapon', 'throwGrenade', 'callAllySupport', 'callAxeAlly', 'toggleCarDrive', 'toggleCarRoof', 'toggleHorseRide', 'toggleHorseCam', 'spawnEnemyLogic', 'updateMounted'].forEach(wrapDisable);
+
+    const _origPause = pauseGame;
+    pauseGame = function () {
+        if (!inMP()) return _origPause();
+        if (mp.paused || mp.phase === 'over' || mp.phase === 'loading') return;
+        mp.paused = true; applyGameState(); isShooting = false;
+        try { if (isAiming) setScopeState(false); } catch (e) {}
+        if (document.exitPointerLock) document.exitPointerLock();
+        show($('mp-pause'));
+    };
+    $('mp-resume').addEventListener('click', () => {
+        mp.paused = false; hide($('mp-pause')); applyGameState();
+        if (!isMobileTouchMode && canvas.requestPointerLock) canvas.requestPointerLock();
+    });
+
+    /* ------------------------------ döngü: durum gönderimi, modeller, ipuçları ------------------------------ */
+    $('mp-lock-hint').addEventListener('click', () => { if (canvas.requestPointerLock) canvas.requestPointerLock(); });
+    document.addEventListener('pointerdown', () => { try { if (sfx.ctx && sfx.ctx.state === 'suspended') sfx.ctx.resume(); } catch (e) {} }, true);
+    let _last = performance.now(), _hintT = 0;
+    function mpLoop(now) {
+        requestAnimationFrame(mpLoop);
+        const dt = Math.min(0.1, (now - _last) / 1000); _last = now;
+        if (!mp.active) return;
+        if (mp.inMatch) {
+            updateAvatars(dt);
+            if (now - mp.lastSend > 50 && mp.phase !== 'loading' && mp.phase !== 'over') {
+                mp.lastSend = now;
+                sendHost({ t: 's', x: +camera.position.x.toFixed(2), y: +camera.position.y.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +yaw.toFixed(3), pitch: +pitch.toFixed(3) });
+            }
+            if (now - _hintT > 250) {
+                _hintT = now;
+                const h = $('mp-lock-hint');
+                const needLock = !isMobileTouchMode && !mp.paused && (mp.phase === 'countdown' || mp.phase === 'live' || mp.phase === 'ended') && document.pointerLockElement !== canvas;
+                h.style.display = needLock ? 'block' : 'none';
+                const head = $('mpb-head');
+                if (head) head.textContent = `ROUND ${Math.max(1, mp.round)} / ${ROUNDS}` + (mp.phase === 'live' ? ` · ${Math.max(0, Math.ceil((ROUND_LIMIT_MS - (now - mp.liveAt)) / 1000))}s` : '');
+            }
+        }
+    }
+    requestAnimationFrame(mpLoop);
+    window.addEventListener('beforeunload', () => { try { if (mp.host) bc({ t: 'closed' }); if (mp.peer) mp.peer.destroy(); } catch (e) {} });
+
+    window.__mp = mp; // hata ayıklama
+})();
     </script>
 </body>
 </html>
